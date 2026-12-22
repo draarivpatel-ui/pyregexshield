@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Dict, Optional, Tuple
 
@@ -25,7 +27,7 @@ from .nodes import (
     iter_nodes,
     node_children,
 )
-from .parser import parse_regex
+from .parser import parse_regex, scan_plain_inline_flags
 from .policy import DEFAULT_POLICY, SEVERITY_ORDER, RegexPolicy
 
 _INFINITY_CAP = 10 ** 12
@@ -54,6 +56,7 @@ class AnalysisResult:
     findings: Tuple[Finding, ...]
     stats: object
     attack_hint: Optional[str] = None
+    fingerprint: str = ""
 
 
 class _Metrics:
@@ -2255,7 +2258,21 @@ def _stats(root: Node, pattern: str) -> Dict[str, int]:
     }
 
 
-def _error_result(pattern: str, error: RegexPatternError, policy: RegexPolicy) -> AnalysisResult:
+def _analysis_fingerprint(pattern: str, flags: int, policy: RegexPolicy) -> str:
+    effective_flags = int(flags) | scan_plain_inline_flags(pattern)
+    if not effective_flags & re.ASCII:
+        effective_flags |= re.UNICODE
+    metadata = {"version": 1, "flags": effective_flags, "policy": asdict(policy)}
+    digest = hashlib.sha256(json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("ascii"))
+    digest.update(b"\0")
+    # Preserve literal code points and whitespace: normalizing them could change
+    # regex semantics. Chunk encoding also bounds temporary memory on rejected input.
+    for start in range(0, len(pattern), 1024):
+        digest.update(pattern[start:start + 1024].encode("utf-8", errors="surrogatepass"))
+    return digest.hexdigest()
+
+
+def _error_result(pattern: str, error: RegexPatternError, policy: RegexPolicy, fingerprint: str) -> AnalysisResult:
     position = error.position if error.position is not None else 0
     position = max(0, min(len(pattern), position))
     end = min(len(pattern), position + 1)
@@ -2280,7 +2297,7 @@ def _error_result(pattern: str, error: RegexPatternError, policy: RegexPolicy) -
         "max_repeat_bound": 0,
         "expansion_factor": 0,
     })
-    return AnalysisResult(False, "critical", 100, (finding,), stats, "input that reaches the parser limit")
+    return AnalysisResult(False, "critical", 100, (finding,), stats, "input that reaches the parser limit", fingerprint)
 
 
 def _attack_hint(findings) -> Optional[str]:
@@ -2314,10 +2331,11 @@ def analyze_regex(pattern: str, *, flags: int = 0, policy: Optional[RegexPolicy]
     if not isinstance(flags, int):
         raise TypeError("flags must be int")
 
+    fingerprint = _analysis_fingerprint(pattern, flags, policy)
     try:
         root = parse_regex(pattern, flags, policy=policy)
     except RegexPatternError as error:
-        return _error_result(pattern, error, policy)
+        return _error_result(pattern, error, policy, fingerprint)
 
     metrics = _Metrics(root)
     findings = []
@@ -2367,4 +2385,4 @@ def analyze_regex(pattern: str, *, flags: int = 0, policy: Optional[RegexPolicy]
     blocking_order = SEVERITY_ORDER[policy.minimum_block_severity]
     safe = all(SEVERITY_ORDER[finding.severity] < blocking_order for finding in findings)
     stats = MappingProxyType(stats_dict)
-    return AnalysisResult(safe, risk_level, score, tuple(findings), stats, _attack_hint(findings))
+    return AnalysisResult(safe, risk_level, score, tuple(findings), stats, _attack_hint(findings), fingerprint)

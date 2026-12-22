@@ -278,3 +278,15 @@ PYTHONPATH=src python3 -m pyregexshield check "(a+)+"
 
 The project has no runtime dependencies. Please read `CONTRIBUTING.md` before
 sending a patch and `SECURITY.md` before reporting a vulnerability.
+
+### Analysis fingerprints
+
+`analyze_regex(...).fingerprint` is a deterministic 64-character lowercase
+SHA-256 hex string over a versioned representation of the exact pattern text,
+effective global flags (including inline flags and implicit Unicode), and
+every `RegexPolicy` setting. Literal whitespace and Unicode code points are
+preserved; this is an input fingerprint, not a proof that two patterns are
+semantically equivalent. Parser-error and limit-rejection results also have
+fingerprints. No timestamp, machine path, object identity, or hash seed is
+included. Existing SARIF `partialFingerprints` retain their separate source-
+location identity and format.
