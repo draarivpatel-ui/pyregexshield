@@ -32,6 +32,13 @@ class AnalysisFingerprintTests(unittest.TestCase):
         self.assertEqual(analyze_regex("(?i)a").fingerprint,
                          analyze_regex("(?i)a", flags=re.I).fingerprint)
 
+    def test_flag_inside_a_verbose_comment_is_not_applied(self):
+        pattern = "# (?i)\na"
+        self.assertNotEqual(analyze_regex(pattern, flags=re.VERBOSE).fingerprint,
+                            analyze_regex(pattern, flags=re.VERBOSE | re.I).fingerprint)
+        self.assertEqual(analyze_regex(pattern).fingerprint,
+                         analyze_regex(pattern, flags=re.I).fingerprint)
+
     def test_every_policy_limit_and_blocking_setting_contributes(self):
         policy = RegexPolicy()
         original = analyze_regex("abc", policy=policy).fingerprint

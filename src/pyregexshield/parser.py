@@ -44,17 +44,19 @@ _FLAG_VALUES = {
 }
 
 
-def scan_plain_inline_flags(pattern: str) -> int:
+def scan_plain_inline_flags(pattern: str, initial_flags: int = 0) -> int:
     """Find plain (?flags) directives that Python applies globally.
 
     This linear lexical scan skips escaped text, bracket expressions, and (?#...)
     comments. Once verbose mode is active it also skips unescaped verbose
     comments, so a directive written inside such a comment does not become a
     global flag. It intentionally accepts only positive letters because Python
-    requires a colon after a hyphenated inline flag list.
+    requires a colon after a hyphenated inline flag list. Pass the flags given to
+    the compiler as initial_flags, so comments are also skipped when verbose mode
+    was turned on outside the pattern.
     """
 
-    flags = 0
+    flags = int(initial_flags) & re.VERBOSE
     index = 0
     in_class = False
     while index < len(pattern):
@@ -129,7 +131,7 @@ class RegexParser:
         self.deferred_conditional_refs = []
 
     def parse(self) -> Node:
-        self.initial_flags |= scan_plain_inline_flags(self.pattern)
+        self.initial_flags |= scan_plain_inline_flags(self.pattern, self.initial_flags)
         if self.length > self.policy.max_pattern_length:
             raise RegexPatternError(
                 "pattern length %d exceeds limit %d" % (self.length, self.policy.max_pattern_length),

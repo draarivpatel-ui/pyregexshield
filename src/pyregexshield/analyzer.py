@@ -2259,7 +2259,7 @@ def _stats(root: Node, pattern: str) -> Dict[str, int]:
 
 
 def _analysis_fingerprint(pattern: str, flags: int, policy: RegexPolicy) -> str:
-    effective_flags = int(flags) | scan_plain_inline_flags(pattern)
+    effective_flags = int(flags) | scan_plain_inline_flags(pattern, flags)
     if not effective_flags & re.ASCII:
         effective_flags |= re.UNICODE
     metadata = {"version": 1, "flags": effective_flags, "policy": asdict(policy)}
