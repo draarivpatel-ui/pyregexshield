@@ -268,8 +268,6 @@ Run the tests from a checkout:
 PYTHONPATH=src python3 -m unittest discover -s tests
 ```
 
-The suite currently contains 1108 tests.
-
 Run the CLI without installing:
 
 ```
