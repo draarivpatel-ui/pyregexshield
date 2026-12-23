@@ -2064,19 +2064,28 @@ def _detect_adjacent_quantifiers(root: Node, metrics: _Metrics, findings) -> Non
         offending_pair = None
         for position in range(len(repeat_indices) - 1):
             first_index = repeat_indices[position]
-            candidate_index = repeat_indices[position + 1]
             first_repeat = surface[first_index]
-            candidate = surface[candidate_index]
             first_alphabet = _repeat_alphabet(metrics, first_repeat)
-            candidate_alphabet = _repeat_alphabet(metrics, candidate)
-            if not first_alphabet.overlaps(candidate_alphabet):
-                continue
-            if candidate_index == first_index + 1:
-                continue
-            if _mandatory_separator_between(metrics, items, first_index + 1, candidate_index, first_alphabet, candidate_alphabet):
-                continue
-            offending_pair = (first_repeat, candidate)
-            break
+            gap_checked = first_index + 1
+            # A disjoint repetition that can match empty, such as \d* in
+            # [a-z]+\d*[a-z]+, does not separate the repetitions around it.
+            for candidate_index in repeat_indices[position + 1:]:
+                candidate = surface[candidate_index]
+                candidate_alphabet = _repeat_alphabet(metrics, candidate)
+                if not first_alphabet.overlaps(candidate_alphabet):
+                    while gap_checked <= candidate_index and metrics.nullable(items[gap_checked]):
+                        gap_checked += 1
+                    if gap_checked <= candidate_index:
+                        break
+                    continue
+                if candidate_index == first_index + 1:
+                    break
+                if _mandatory_separator_between(metrics, items, first_index + 1, candidate_index, first_alphabet, candidate_alphabet):
+                    break
+                offending_pair = (first_repeat, candidate)
+                break
+            if offending_pair is not None:
+                break
         if offending_pair is None:
             continue
         first_repeat, second_repeat = offending_pair
