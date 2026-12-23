@@ -241,6 +241,9 @@ length limit is used by `SafePattern` at runtime.
   always be slow.
 - The disjoint-separator analysis handles common deterministic separators but
   does not solve arbitrary language ambiguity.
+- Quadratic work that comes only from `search` retrying one repetition at
+  every start offset, as with `\s+$` or the `^\s+|\s+$` trim idiom on a long
+  run of spaces, is not reported. `max_input_length` bounds that work.
 - Unicode case folding is represented with exact ASCII and Latin-1 handling
   plus conservative broader Unicode closure. Unicode edge cases can therefore
   be conservative.
