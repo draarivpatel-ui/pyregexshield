@@ -66,6 +66,30 @@ class CliCoreTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["check", "("]), 2)
 
+    def test_documented_json_keys(self):
+        reference = (Path(__file__).resolve().parents[1] / "docs" / "CLI_JSON.md").read_text(encoding="utf-8")
+
+        def check_keys(section, obj):
+            table = reference.split("\n## " + section + "\n", 1)[1].split("\n## ", 1)[0]
+            keys = [row.split("`")[1] for row in table.splitlines() if row.startswith("| `")]
+            self.assertCountEqual(keys, obj.keys(), section)
+
+        for pattern in (r"^[a-z]+$", r"(a+)+"):
+            payload = json.loads(run_cli("check", pattern, "--json").stdout)
+            check_keys("Check", payload)
+            check_keys("Statistics", payload["stats"])
+            if payload["findings"]:
+                check_keys("Check finding", payload["findings"][0])
+
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "rule.py").write_text('import re\nre.compile("(a+)+")\n', encoding="utf-8")
+            Path(directory, "broken.py").write_text("if :\n", encoding="utf-8")
+            scan = json.loads(run_cli("scan", directory, "--format", "json").stdout)
+        check_keys("Scan", scan)
+        check_keys("Summary", scan["summary"])
+        check_keys("Scan finding", scan["findings"][0])
+        check_keys("Diagnostic", scan["diagnostics"][0])
+
     def test_json_output_shape(self):
         completed = run_cli("check", r"(a+)+", "--json")
         self.assertEqual(completed.returncode, 1)
