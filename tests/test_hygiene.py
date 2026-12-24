@@ -186,13 +186,13 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_pytyped_exists(self):
         self.assertTrue((ROOT / "src" / "pyregexshield" / "py.typed").is_file())
 
-    def test_version_is_one_point_zero(self):
-        self.assertEqual(__version__, "1.1.0")
+    def test_version_matches_package(self):
+        self.assertEqual(__version__, "1.1.1")
 
     def test_pyproject_metadata(self):
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('name = "pyregexshield"', text)
-        self.assertIn('version = "1.1.0"', text)
+        self.assertIn('version = "1.1.1"', text)
         self.assertIn('requires-python = ">=3.9"', text)
         self.assertIn('license = "MIT"', text)
         self.assertIn('dependencies = []', text)
@@ -258,9 +258,11 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_cli_entry_point_importable(self):
         self.assertTrue(callable(main))
 
-    def test_docs_do_not_claim_pypi_published(self):
+    def test_docs_use_the_pypi_install_command(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("PyPI release status: pending", text)
+        self.assertIn("python3 -m pip install pyregexshield", text)
+        self.assertNotIn("PyPI release status: pending", text)
+        self.assertNotIn("git+https://github.com/draarivpatel-ui/pyregexshield", text)
 
     def test_security_doc_private_reporting(self):
         text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")

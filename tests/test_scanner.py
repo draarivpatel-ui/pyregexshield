@@ -107,7 +107,7 @@ class ScannerCoreTests(unittest.TestCase):
         self.assertIn("sarif-2.1.0", sarif["$schema"])
         run = sarif["runs"][0]
         self.assertEqual(run["tool"]["driver"]["name"], "pyregexshield")
-        self.assertEqual(run["tool"]["driver"]["version"], "1.1.0")
+        self.assertEqual(run["tool"]["driver"]["version"], "1.1.1")
         self.assertEqual(len(run["results"]), 1)
         result = run["results"][0]
         self.assertEqual(result["ruleId"], "REDOS_STAR_HEIGHT_NESTED_QUANTIFIER")

@@ -10,12 +10,13 @@ classic ReDoS incidents.
 The runtime package uses only the Python standard library. It ships type
 information through `py.typed`.
 
-PyPI release status: pending. Install from a checkout until the first release
-is published.
+## Install
 
+```bash
+python3 -m pip install pyregexshield
 ```
-python3 -m pip install .
-```
+
+For a source checkout, use `python3 -m pip install .`.
 
 ## Threat model
 
