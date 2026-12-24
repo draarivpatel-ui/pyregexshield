@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Iterable, Optional, Tuple
 
 UNICODE_MAX = 0x10FFFF
@@ -159,23 +160,7 @@ class CharSet:
         folding and only ASCII case variants are added, matching re.ASCII.
         """
 
-        additions = []
-        for component in _case_components():
-            if ascii_only:
-                present = any(value < 128 and self._contains_value(value) for value in component)
-                if present:
-                    additions.extend((value, value) for value in component if value < 128)
-                continue
-            present = False
-            for value in component:
-                if self._contains_value(value):
-                    present = True
-                    break
-            if present:
-                additions.extend((value, value) for value in component)
-        if not additions:
-            return self
-        return self.union(CharSet(tuple(additions)))
+        return _ignorecase_closure(self, ascii_only)
 
     def _contains_value(self, value: int) -> bool:
         low = 0
@@ -220,6 +205,27 @@ class CharSet:
         if len(self.ranges) > limit:
             pieces.append("...")
         return ", ".join(pieces)
+
+
+@lru_cache(maxsize=256)
+def _ignorecase_closure(charset: CharSet, ascii_only: bool) -> CharSet:
+    additions = []
+    for component in _case_components():
+        if ascii_only:
+            present = any(value < 128 and charset._contains_value(value) for value in component)
+            if present:
+                additions.extend((value, value) for value in component if value < 128)
+            continue
+        present = False
+        for value in component:
+            if charset._contains_value(value):
+                present = True
+                break
+        if present:
+            additions.extend((value, value) for value in component)
+    if not additions:
+        return charset
+    return charset.union(CharSet(tuple(additions)))
 
 
 _UNICODE_CLASS_SETS = None

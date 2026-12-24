@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-The initial supported release line is `1.0.x`.
+The supported release line is `1.x`.
 
 | Version | Supported |
 | ------- | --------- |
-| 1.0.x   | yes       |
+| 1.x     | yes       |
 
 ## Reporting a vulnerability
 
