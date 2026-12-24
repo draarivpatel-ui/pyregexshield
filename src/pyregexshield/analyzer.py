@@ -351,18 +351,17 @@ class _Metrics:
 
 
 def charclass_charset(node: CharClassNode) -> CharSet:
-    result = CharSet.empty()
+    # Normalize once at the end: a union per item is quadratic for long classes.
+    ranges = []
     for item in node.items:
         if item.kind == "literal":
-            addition = CharSet.from_char(item.value)
+            ranges.append((ord(item.value), ord(item.value)))
         elif item.kind == "range":
             start, end = item.value
-            addition = CharSet.from_range(start, end)
+            ranges.append((ord(start), ord(end)))
         elif item.kind == "shorthand":
-            addition = shorthand_charset(item.value, node.flags)
-        else:
-            addition = CharSet.empty()
-        result = result.union(addition)
+            ranges.extend(shorthand_charset(item.value, node.flags).ranges)
+    result = CharSet(tuple(ranges))
     if node.flags & re.IGNORECASE:
         result = result.ignorecase_closure(bool(node.flags & re.ASCII))
     if node.negated:
@@ -421,6 +420,49 @@ def _surface_repeat(node: Node) -> Optional[RepeatNode]:
     node = _unwrap_analysis_transparent(node)
     if isinstance(node, RepeatNode):
         return node
+    return None
+
+
+def _surface_repeats(node: Node) -> Tuple[RepeatNode, ...]:
+    """Return the repeats that can stand for a whole item.
+
+    An optional group or an alternation, as in (?:a+)?a+ and (?:a+|c)a+, does not
+    separate the repetition inside it from the next item.
+    """
+
+    found = []
+    pending = [node]
+    while pending:
+        current = _unwrap_analysis_transparent(pending.pop())
+        if isinstance(current, AlternationNode):
+            pending.extend(reversed(current.branches))
+        elif isinstance(current, RepeatNode):
+            if current.max_count == 1 and not current.possessive:
+                pending.append(current.child)
+            else:
+                found.append(current)
+    return tuple(found)
+
+
+def _overlapping_adjacent_pair(metrics: _Metrics, lefts, rights):
+    lefts = [(item, _repeat_alphabet(metrics, item)) for item in lefts if _is_significant_adjacent_repeat(item)]
+    rights = [(item, _repeat_alphabet(metrics, item)) for item in rights if _is_significant_adjacent_repeat(item)]
+    if not lefts or not rights:
+        return None
+    every_right = CharSet(tuple(span for _item, alphabet in rights for span in alphabet.ranges))
+    for left, left_alphabet in lefts:
+        if not left_alphabet.overlaps(every_right):
+            continue
+        left_suffix = _repeat_edge_separator(metrics, left, "suffix")
+        for right, right_alphabet in rights:
+            if not left_alphabet.overlaps(right_alphabet):
+                continue
+            right_prefix = _repeat_edge_separator(metrics, right, "prefix")
+            if not right_prefix.is_empty() and not right_prefix.overlaps(left_alphabet):
+                continue
+            if not left_suffix.is_empty() and not left_suffix.overlaps(right_alphabet):
+                continue
+            return left, right
     return None
 
 
@@ -1975,6 +2017,50 @@ def _detect_factored_alternation(repeat: RepeatNode, metrics: _Metrics, findings
         ))
 
 
+def _flat_branches(alternation: AlternationNode):
+    """Return the branches with directly nested alternations opened up."""
+
+    output = []
+    pending = list(reversed(alternation.branches))
+    while pending:
+        branch = pending.pop()
+        nested = _transparent_alternation_child(branch)
+        if nested is None:
+            output.append(branch)
+        else:
+            pending.extend(reversed(nested.branches))
+    return output
+
+
+def _detect_nested_branch_alternation(repeat: RepeatNode, alternation: AlternationNode, metrics: _Metrics, findings) -> None:
+    """Check alternations inside the branches, such as (?:b|(?:a|aa))*.
+
+    The outer first sets are disjoint here, but a choice inside one branch can
+    still split the same input in many ways.
+    """
+
+    if not any(isinstance(item, AlternationNode) for branch in alternation.branches for item in iter_nodes(branch)):
+        return
+    ambiguous = _glu_repeat_ambiguity(repeat, metrics)
+    if ambiguous is None:
+        # The exact check cannot model the pattern (size, lookarounds, anchors),
+        # so every choice inside it is judged by its first letters.
+        nested = [item for branch in alternation.branches for item in iter_nodes(branch) if isinstance(item, AlternationNode)]
+        for choice in [alternation] + nested:
+            scan = _branch_first_overlap_scan(metrics, _flat_branches(choice))
+            if scan.overlap is not None or scan.truncated:
+                ambiguous = True
+                break
+    if ambiguous:
+        findings.append(Finding(
+            "REDOS_OVERLAPPING_ALTERNATION",
+            "critical",
+            "An alternation inside a branch of a quantified alternation can match the same text in more than one way",
+            alternation.span,
+            "Reorder or rewrite branches so their first character sets are disjoint, or factor the common prefix",
+        ))
+
+
 def _detect_overlapping_alternations(root: Node, metrics: _Metrics, findings) -> None:
     for node in iter_nodes(root):
         if not isinstance(node, RepeatNode) or not _is_multiple_repeat(node):
@@ -2000,6 +2086,7 @@ def _detect_overlapping_alternations(root: Node, metrics: _Metrics, findings) ->
         scan = _branch_first_overlap_scan(metrics, branches)
         if scan.overlap is None:
             if not scan.truncated:
+                _detect_nested_branch_alternation(node, alternation, metrics, findings)
                 continue
             findings.append(Finding(
                 "REDOS_OVERLAPPING_ALTERNATION",
@@ -2028,23 +2115,12 @@ def _detect_adjacent_quantifiers(root: Node, metrics: _Metrics, findings) -> Non
         items = list(node.items)
         surface = [_surface_repeat(item) for item in items]
 
+        choices = [_surface_repeats(item) for item in items]
         for index in range(len(items) - 1):
-            left = surface[index]
-            right = surface[index + 1]
-            if left is None or right is None:
+            pair = _overlapping_adjacent_pair(metrics, choices[index], choices[index + 1])
+            if pair is None:
                 continue
-            if not _is_significant_adjacent_repeat(left) or not _is_significant_adjacent_repeat(right):
-                continue
-            left_alphabet = _repeat_alphabet(metrics, left)
-            right_alphabet = _repeat_alphabet(metrics, right)
-            if not left_alphabet.overlaps(right_alphabet):
-                continue
-            right_prefix = _repeat_edge_separator(metrics, right, "prefix")
-            if not right_prefix.is_empty() and not right_prefix.overlaps(left_alphabet):
-                continue
-            left_suffix = _repeat_edge_separator(metrics, left, "suffix")
-            if not left_suffix.is_empty() and not left_suffix.overlaps(right_alphabet):
-                continue
+            left, right = pair
             key = ("direct", left.span, right.span)
             if key in reported:
                 continue

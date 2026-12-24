@@ -110,7 +110,7 @@ Module-level helpers include `safe_match`, `safe_search`, `safe_fullmatch`,
 | ---- | ------- |
 | `REDOS_STAR_HEIGHT_NESTED_QUANTIFIER` | Nested variable repetition such as `(a+)+`, `(a*)*`, and `(a{1,5})+` |
 | `REDOS_OVERLAPPING_ALTERNATION` | Quantified alternation branches with overlapping first character sets, such as `(a|ab)+` |
-| `REDOS_OVERLAPPING_ADJACENT_QUANTIFIERS` | Ambiguous neighboring repetitions such as `\s+\s+`, `[a-z]+[a-z]+`, and broad wildcard chains |
+| `REDOS_OVERLAPPING_ADJACENT_QUANTIFIERS` | Ambiguous neighboring repetitions such as `\s+\s+`, `[a-z]+[a-z]+`, and broad wildcard chains, also when one of them sits in an optional group or a choice, as in `(?:a+)?a+` |
 | `REDOS_UNANCHORED_LEADING_WILDCARD` | A leading broad wildcard before a complex suffix |
 | `REDOS_BACKREFERENCE_QUANTIFIED` | Backreferences, with higher severity when repeated or tied to variable-length captures |
 | `REDOS_EXCESSIVE_REPETITION_BOUND` | Very large numeric bounds or nested bounded expansion |

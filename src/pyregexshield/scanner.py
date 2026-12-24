@@ -211,7 +211,7 @@ class ScanReport:
                 "tool": {
                     "driver": {
                         "name": "pyregexshield",
-                        "version": "1.0.0",
+                        "version": "1.1.0",
                         "informationUri": "https://github.com/draarivpatel-ui/pyregexshield",
                         "rules": list(rules.values()),
                     }
