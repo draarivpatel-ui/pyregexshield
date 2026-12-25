@@ -60,6 +60,11 @@ add_matrix_tests(UnsafeCompileMatrixTests, _UNSAFE_COMPILE_PATTERNS, "compile_un
 
 
 class SafeCompileApiTests(unittest.TestCase):
+    def test_flags_match_effective_runtime_flags(self):
+        for pattern, flags in (("(?i)word", 0), ("word", re.MULTILINE), ("(?i:word)", re.ASCII)):
+            with self.subTest(pattern=pattern, flags=flags):
+                self.assertEqual(safe_compile(pattern, flags).flags, re.compile(pattern, flags).flags)
+
     def test_match(self):
         compiled = safe_compile(r"^[a-z]+")
         self.assertEqual(compiled.match("abc").group(0), "abc")
