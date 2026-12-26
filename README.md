@@ -214,7 +214,7 @@ pyregexshield scan src/ --format json
 pyregexshield scan src/ --format sarif --strict --max-files 5000
 ```
 
-[JSON output](docs/CLI_JSON.md) is intended for automation. SARIF output is version 2.1.0 and can
+[JSON output](https://github.com/draarivpatel-ui/pyregexshield/blob/main/docs/CLI_JSON.md) is intended for automation. SARIF output is version 2.1.0 and can
 be consumed by code scanning systems that accept external SARIF files.
 
 ## Policy configuration
