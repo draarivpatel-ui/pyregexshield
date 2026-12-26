@@ -83,6 +83,9 @@ active Python runtime's `re.compile`. It raises `UnsafeRegexError`, a
 `ValueError` subclass with `.result` and `.findings`, when either layer rejects
 the pattern.
 
+The `flags` property and `repr()` show the effective flags from `re.compile`,
+including global inline flags and implicit Unicode mode.
+
 The returned frozen `SafePattern` supports `match`, `search`, `fullmatch`,
 `findall`, `finditer`, `split`, `sub`, and `subn`. Every method rejects input
 longer than `policy.max_input_length`, which defaults to 65536 characters. The

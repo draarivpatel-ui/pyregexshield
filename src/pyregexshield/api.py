@@ -6,11 +6,14 @@ import operator
 import re
 from dataclasses import FrozenInstanceError, replace
 from types import MappingProxyType
-from typing import Optional
+from typing import Any, Callable, Iterator, Mapping, Optional, Union
 
 from .analyzer import AnalysisResult, Finding, analyze_regex
 from .errors import UnsafeRegexError
 from .policy import DEFAULT_POLICY, RegexPolicy
+
+
+_Replacement = Union[str, Callable[[re.Match[str]], str]]
 
 
 class InputTooLongError(ValueError):
@@ -39,19 +42,23 @@ class SafePattern:
     underlying re.Pattern object.
     """
 
-    __slots__ = ("_pattern", "_flags", "_compiled", "_policy", "_result")
+    __slots__ = ("_pattern", "_compiled", "_policy", "_result")
 
-    def __init__(self, pattern: str, flags: int, compiled, policy: RegexPolicy, result: AnalysisResult) -> None:
+    _pattern: str
+    _compiled: re.Pattern[str]
+    _policy: RegexPolicy
+    _result: AnalysisResult
+
+    def __init__(self, pattern: str, flags: int, compiled: re.Pattern[str], policy: RegexPolicy, result: AnalysisResult) -> None:
         object.__setattr__(self, "_pattern", pattern)
-        object.__setattr__(self, "_flags", flags)
         object.__setattr__(self, "_compiled", compiled)
         object.__setattr__(self, "_policy", policy)
         object.__setattr__(self, "_result", result)
 
-    def __setattr__(self, name, value) -> None:
+    def __setattr__(self, name: str, value: object) -> None:
         raise FrozenInstanceError("SafePattern is immutable")
 
-    def __delattr__(self, name) -> None:
+    def __delattr__(self, name: str) -> None:
         raise FrozenInstanceError("SafePattern is immutable")
 
     @property
@@ -71,7 +78,7 @@ class SafePattern:
         return self._result
 
     def __repr__(self) -> str:
-        return "SafePattern(pattern=%r, flags=%r)" % (self._pattern, self._flags)
+        return "SafePattern(pattern=%r, flags=%r)" % (self._pattern, self.flags)
 
     def _check_input(self, string: str) -> str:
         if not isinstance(string, str):
@@ -80,48 +87,48 @@ class SafePattern:
             raise InputTooLongError(len(string), self._policy.max_input_length)
         return string
 
-    def match(self, string: str, pos: int = 0, endpos: Optional[int] = None):
+    def match(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> Optional[re.Match[str]]:
         string = self._check_input(string)
         if endpos is None:
             return self._compiled.match(string, pos)
         return self._compiled.match(string, pos, endpos)
 
-    def search(self, string: str, pos: int = 0, endpos: Optional[int] = None):
+    def search(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> Optional[re.Match[str]]:
         string = self._check_input(string)
         if endpos is None:
             return self._compiled.search(string, pos)
         return self._compiled.search(string, pos, endpos)
 
-    def fullmatch(self, string: str, pos: int = 0, endpos: Optional[int] = None):
+    def fullmatch(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> Optional[re.Match[str]]:
         string = self._check_input(string)
         if endpos is None:
             return self._compiled.fullmatch(string, pos)
         return self._compiled.fullmatch(string, pos, endpos)
 
-    def findall(self, string: str, pos: int = 0, endpos: Optional[int] = None):
+    def findall(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> list[Any]:
         string = self._check_input(string)
         if endpos is None:
             return self._compiled.findall(string, pos)
         return self._compiled.findall(string, pos, endpos)
 
-    def finditer(self, string: str, pos: int = 0, endpos: Optional[int] = None):
+    def finditer(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> Iterator[re.Match[str]]:
         string = self._check_input(string)
         if endpos is None:
             return self._compiled.finditer(string, pos)
         return self._compiled.finditer(string, pos, endpos)
 
-    def split(self, string: str, maxsplit: int = 0):
+    def split(self, string: str, maxsplit: int = 0) -> list[Any]:
         string = self._check_input(string)
         return self._compiled.split(string, maxsplit)
 
-    def _substitute(self, repl, string: str, count: int):
+    def _substitute(self, repl: _Replacement, string: str, count: int) -> tuple[str, int]:
         string = self._check_input(string)
         count = operator.index(count)
         if count < 0:
             return string, 0
 
         maximum = self._policy.max_output_length
-        pieces = []
+        pieces: list[str] = []
         total = 0
 
         def append(piece: str) -> None:
@@ -151,10 +158,10 @@ class SafePattern:
         append(string[end:])
         return "".join(pieces), replacements
 
-    def sub(self, repl, string: str, count: int = 0):
+    def sub(self, repl: _Replacement, string: str, count: int = 0) -> str:
         return self._substitute(repl, string, count)[0]
 
-    def subn(self, repl, string: str, count: int = 0):
+    def subn(self, repl: _Replacement, string: str, count: int = 0) -> tuple[str, int]:
         return self._substitute(repl, string, count)
 
     @property
@@ -162,7 +169,7 @@ class SafePattern:
         return self._compiled.groups
 
     @property
-    def groupindex(self):
+    def groupindex(self) -> Mapping[str, int]:
         return MappingProxyType(dict(self._compiled.groupindex))
 
 
@@ -209,21 +216,21 @@ def safe_compile(pattern: str, flags: int = 0, *, policy: Optional[RegexPolicy] 
     return SafePattern(pattern, flags, compiled, policy, result)
 
 
-def safe_match(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None):
+def safe_match(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> Optional[re.Match[str]]:
     return safe_compile(pattern, flags, policy=policy).match(string)
 
 
-def safe_search(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None):
+def safe_search(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> Optional[re.Match[str]]:
     return safe_compile(pattern, flags, policy=policy).search(string)
 
 
-def safe_fullmatch(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None):
+def safe_fullmatch(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> Optional[re.Match[str]]:
     return safe_compile(pattern, flags, policy=policy).fullmatch(string)
 
 
-def safe_findall(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None):
+def safe_findall(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> list[Any]:
     return safe_compile(pattern, flags, policy=policy).findall(string)
 
 
-def safe_sub(pattern: str, repl, string: str, count: int = 0, flags: int = 0, *, policy: Optional[RegexPolicy] = None):
+def safe_sub(pattern: str, repl: _Replacement, string: str, count: int = 0, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> str:
     return safe_compile(pattern, flags, policy=policy).sub(repl, string, count)

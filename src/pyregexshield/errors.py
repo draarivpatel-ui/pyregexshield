@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from .analyzer import AnalysisResult
 
 
 class PyRegexShieldError(Exception):
@@ -27,7 +30,7 @@ class RegexPatternError(ValueError, PyRegexShieldError):
 class UnsafeRegexError(ValueError, PyRegexShieldError):
     """Raised when a pattern is rejected by the static security policy."""
 
-    def __init__(self, message: str, result) -> None:
+    def __init__(self, message: str, result: AnalysisResult) -> None:
         super().__init__(message)
         self.message = message
         self.result = result

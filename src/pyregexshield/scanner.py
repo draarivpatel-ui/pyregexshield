@@ -10,7 +10,7 @@ import stat
 import tokenize
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._display import terminal_safe
@@ -489,7 +489,7 @@ def scan_python_source(
     return ScanReport(tuple(findings), (), 1, 0)
 
 
-def scan_python_file(path, *, policy: Optional[RegexPolicy] = None, strict: bool = False) -> ScanReport:
+def scan_python_file(path: Union[str, os.PathLike[str]], *, policy: Optional[RegexPolicy] = None, strict: bool = False) -> ScanReport:
     """Scan one Python source file with file type, size, and binary guards."""
 
     policy = policy or DEFAULT_POLICY
@@ -562,7 +562,7 @@ def scan_python_file(path, *, policy: Optional[RegexPolicy] = None, strict: bool
 
 
 def scan_directory(
-    path,
+    path: Union[str, os.PathLike[str]],
     *,
     policy: Optional[RegexPolicy] = None,
     strict: bool = False,
