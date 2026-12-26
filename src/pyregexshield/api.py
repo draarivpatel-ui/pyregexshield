@@ -6,7 +6,7 @@ import operator
 import re
 from dataclasses import FrozenInstanceError, replace
 from types import MappingProxyType
-from typing import Callable, Iterator, Mapping, Optional, Union
+from typing import Any, Callable, Iterator, Mapping, Optional, Union
 
 from .analyzer import AnalysisResult, Finding, analyze_regex
 from .errors import UnsafeRegexError
@@ -14,7 +14,6 @@ from .policy import DEFAULT_POLICY, RegexPolicy
 
 
 _Replacement = Union[str, Callable[[re.Match[str]], str]]
-_FindAllResult = Union[list[str], list[tuple[str, ...]]]
 
 
 class InputTooLongError(ValueError):
@@ -106,7 +105,7 @@ class SafePattern:
             return self._compiled.fullmatch(string, pos)
         return self._compiled.fullmatch(string, pos, endpos)
 
-    def findall(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> _FindAllResult:
+    def findall(self, string: str, pos: int = 0, endpos: Optional[int] = None) -> list[Any]:
         string = self._check_input(string)
         if endpos is None:
             return self._compiled.findall(string, pos)
@@ -118,7 +117,7 @@ class SafePattern:
             return self._compiled.finditer(string, pos)
         return self._compiled.finditer(string, pos, endpos)
 
-    def split(self, string: str, maxsplit: int = 0) -> list[Optional[str]]:
+    def split(self, string: str, maxsplit: int = 0) -> list[Any]:
         string = self._check_input(string)
         return self._compiled.split(string, maxsplit)
 
@@ -229,7 +228,7 @@ def safe_fullmatch(pattern: str, string: str, flags: int = 0, *, policy: Optiona
     return safe_compile(pattern, flags, policy=policy).fullmatch(string)
 
 
-def safe_findall(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> _FindAllResult:
+def safe_findall(pattern: str, string: str, flags: int = 0, *, policy: Optional[RegexPolicy] = None) -> list[Any]:
     return safe_compile(pattern, flags, policy=policy).findall(string)
 
 
