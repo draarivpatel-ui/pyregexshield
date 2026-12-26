@@ -187,12 +187,12 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue((ROOT / "src" / "pyregexshield" / "py.typed").is_file())
 
     def test_version_matches_package(self):
-        self.assertEqual(__version__, "1.1.1")
+        self.assertEqual(__version__, "1.1.2")
 
     def test_pyproject_metadata(self):
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('name = "pyregexshield"', text)
-        self.assertIn('version = "1.1.1"', text)
+        self.assertIn('version = "1.1.2"', text)
         self.assertIn('requires-python = ">=3.9"', text)
         self.assertIn('license = "MIT"', text)
         self.assertIn('dependencies = []', text)

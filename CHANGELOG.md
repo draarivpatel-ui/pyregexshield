@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 - 2026-12-26
+
+- `SafePattern.flags` and `repr()` now show the effective flags from `re.compile`, including global inline flags and implicit Unicode mode.
+- Public regex methods and scanner functions now declare their result types and accepted text paths.
+- Added `docs/CLI_JSON.md` with the check and scan JSON fields and examples.
+
 ## 1.1.1 - 2026-12-24
 
 - Corrected the README installation instructions for the published package.
