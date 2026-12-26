@@ -39,11 +39,10 @@ class SafePattern:
     underlying re.Pattern object.
     """
 
-    __slots__ = ("_pattern", "_flags", "_compiled", "_policy", "_result")
+    __slots__ = ("_pattern", "_compiled", "_policy", "_result")
 
     def __init__(self, pattern: str, flags: int, compiled, policy: RegexPolicy, result: AnalysisResult) -> None:
         object.__setattr__(self, "_pattern", pattern)
-        object.__setattr__(self, "_flags", flags)
         object.__setattr__(self, "_compiled", compiled)
         object.__setattr__(self, "_policy", policy)
         object.__setattr__(self, "_result", result)
@@ -71,7 +70,7 @@ class SafePattern:
         return self._result
 
     def __repr__(self) -> str:
-        return "SafePattern(pattern=%r, flags=%r)" % (self._pattern, self._flags)
+        return "SafePattern(pattern=%r, flags=%r)" % (self._pattern, self.flags)
 
     def _check_input(self, string: str) -> str:
         if not isinstance(string, str):

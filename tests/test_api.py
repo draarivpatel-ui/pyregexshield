@@ -65,6 +65,12 @@ class SafeCompileApiTests(unittest.TestCase):
             with self.subTest(pattern=pattern, flags=flags):
                 self.assertEqual(safe_compile(pattern, flags).flags, re.compile(pattern, flags).flags)
 
+    def test_repr_shows_effective_flags(self):
+        for pattern, flags in (("(?i)word", 0), ("word", re.MULTILINE)):
+            with self.subTest(pattern=pattern, flags=flags):
+                compiled = safe_compile(pattern, flags)
+                self.assertIn("flags=%r" % compiled.flags, repr(compiled))
+
     def test_match(self):
         compiled = safe_compile(r"^[a-z]+")
         self.assertEqual(compiled.match("abc").group(0), "abc")
