@@ -60,7 +60,7 @@ class SafePattern:
 
     @property
     def flags(self) -> int:
-        return self._flags
+        return self._compiled.flags
 
     @property
     def policy(self) -> RegexPolicy:
